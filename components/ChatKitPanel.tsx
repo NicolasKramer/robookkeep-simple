@@ -12,6 +12,16 @@ import {
 } from "@/lib/config";
 import { ErrorOverlay } from "./ErrorOverlay";
 import type { ColorScheme } from "@/hooks/useColorScheme";
+import {
+  handleMoneybirdPaymentTool,
+  type LinkPaymentParams,
+  handleUploadAttachmentTool,
+  type UploadAttachmentParams,
+} from "@/lib/moneybird";
+import {
+  handleWeatherTool,
+  type GetWeatherParams,
+} from "@/lib/weather";
 
 export type FactAction = {
   type: "save";
@@ -220,6 +230,9 @@ export function ChatKitPanel({
               "Failed to parse create-session response",
               parseError
             );
+            throw new Error(
+              `Invalid response from server (status ${response.status}): ${raw.slice(0, 200)}`
+            );
           }
         }
 
@@ -227,14 +240,32 @@ export function ChatKitPanel({
           const detail = extractErrorDetail(data, response.statusText);
           console.error("Create session request failed", {
             status: response.status,
+            statusText: response.statusText,
             body: data,
+            detail,
           });
-          throw new Error(detail);
+
+          // Provide more specific error messages based on status code
+          let userFriendlyMessage = detail;
+          if (response.status === 401) {
+            userFriendlyMessage = `Authentication failed: ${detail}. Check your OPENAI_API_KEY in .env.local`;
+          } else if (response.status === 404) {
+            userFriendlyMessage = `Workflow not found: ${detail}. Check your NEXT_PUBLIC_CHATKIT_WORKFLOW_ID in .env.local`;
+          } else if (response.status === 403) {
+            userFriendlyMessage = `Permission denied: ${detail}. Ensure your API key has access to this workflow`;
+          } else if (response.status === 429) {
+            userFriendlyMessage = `Rate limit exceeded: ${detail}. Please wait before trying again`;
+          } else if (response.status >= 500) {
+            userFriendlyMessage = `Server error (${response.status}): ${detail}. OpenAI services may be experiencing issues`;
+          }
+
+          throw new Error(userFriendlyMessage);
         }
 
         const clientSecret = data?.client_secret as string | undefined;
         if (!clientSecret) {
-          throw new Error("Missing client secret in response");
+          console.error("Missing client_secret in response:", data);
+          throw new Error("Missing client secret in response. The session was not created properly.");
         }
 
         if (isMountedRef.current) {
@@ -244,12 +275,20 @@ export function ChatKitPanel({
         return clientSecret;
       } catch (error) {
         console.error("Failed to create ChatKit session", error);
-        const detail =
-          error instanceof Error
-            ? error.message
-            : "Unable to start ChatKit session.";
+
+        // Enhanced error handling with specific messages
+        let detail = "Unable to start ChatKit session.";
+
+        if (error instanceof TypeError && error.message.includes("fetch")) {
+          detail = `Network error: Unable to connect to ${CREATE_SESSION_ENDPOINT}. Check your internet connection.`;
+        } else if (error instanceof Error) {
+          detail = error.message;
+        }
+
+        console.error("Final error detail:", detail);
+
         if (isMountedRef.current) {
-          setErrorState({ session: detail, retryable: false });
+          setErrorState({ session: detail, retryable: true });
         }
         throw error instanceof Error ? error : new Error(detail);
       } finally {
@@ -260,6 +299,8 @@ export function ChatKitPanel({
     },
     [isWorkflowConfigured, setErrorState]
   );
+
+  console.log("🔵 [ChatKitPanel] Setting up useChatKit with onClientTool handler");
 
   const chatkit = useChatKit({
     api: { getClientSecret },
@@ -285,34 +326,138 @@ export function ChatKitPanel({
       name: string;
       params: Record<string, unknown>;
     }) => {
-      if (invocation.name === "switch_theme") {
-        const requested = invocation.params.theme;
-        if (requested === "light" || requested === "dark") {
-          if (isDev) {
-            console.debug("[ChatKitPanel] switch_theme", requested);
+      console.log("🟢🟢🟢 === CLIENT TOOL CALLED === 🟢🟢🟢");
+      console.log("🟢 Tool name:", invocation.name);
+      console.log("🟢 Tool params:", JSON.stringify(invocation.params, null, 2));
+      console.log("🟢 All available handlers:", [
+        "switch_theme",
+        "record_fact",
+        "link_moneybird_payment",
+        "upload_receipt_attachment",
+        "get_weather"
+      ]);
+
+      // Log the exact match attempt
+      console.log("🟢 Checking if name matches 'upload_receipt_attachment':", invocation.name === "upload_receipt_attachment");
+      console.log("🟢 Checking if name matches 'link_moneybird_payment':", invocation.name === "link_moneybird_payment");
+
+      try {
+        if (invocation.name === "switch_theme") {
+          const requested = invocation.params.theme;
+          if (requested === "light" || requested === "dark") {
+            if (isDev) {
+              console.debug("[ChatKitPanel] switch_theme", requested);
+            }
+            onThemeRequest(requested);
+            return { success: true };
           }
-          onThemeRequest(requested);
+          return { success: false };
+        }
+
+        if (invocation.name === "record_fact") {
+          const id = String(invocation.params.fact_id ?? "");
+          const text = String(invocation.params.fact_text ?? "");
+          if (!id || processedFacts.current.has(id)) {
+            return { success: true };
+          }
+          processedFacts.current.add(id);
+          void onWidgetAction({
+            type: "save",
+            factId: id,
+            factText: text.replace(/\s+/g, " ").trim(),
+          });
           return { success: true };
         }
-        return { success: false };
-      }
 
-      if (invocation.name === "record_fact") {
-        const id = String(invocation.params.fact_id ?? "");
-        const text = String(invocation.params.fact_text ?? "");
-        if (!id || processedFacts.current.has(id)) {
-          return { success: true };
+        if (invocation.name === "link_moneybird_payment") {
+          console.log("[ChatKitPanel] ✓ Matched link_moneybird_payment handler");
+          if (isDev) {
+            console.info(
+              "[ChatKitPanel] link_moneybird_payment invoked",
+              invocation.params
+            );
+          }
+          try {
+            const result = await handleMoneybirdPaymentTool(
+              invocation.params as unknown as LinkPaymentParams
+            );
+            if (isDev) {
+              console.info("[ChatKitPanel] Moneybird payment result", result);
+            }
+            return result;
+          } catch (error) {
+            console.error("[ChatKitPanel] Payment tool error:", error);
+            return {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            };
+          }
         }
-        processedFacts.current.add(id);
-        void onWidgetAction({
-          type: "save",
-          factId: id,
-          factText: text.replace(/\s+/g, " ").trim(),
-        });
-        return { success: true };
-      }
 
-      return { success: false };
+        if (invocation.name === "upload_receipt_attachment") {
+          console.log("[ChatKitPanel] ✓ Matched upload_receipt_attachment handler");
+          if (isDev) {
+            console.info(
+              "[ChatKitPanel] upload_receipt_attachment invoked",
+              {
+                receipt_id: invocation.params.receipt_id,
+                file_name: invocation.params.file_name,
+                mime_type: invocation.params.mime_type,
+                file_size: (invocation.params.file_content as string)?.length,
+              }
+            );
+          }
+          try {
+            const result = await handleUploadAttachmentTool(
+              invocation.params as unknown as UploadAttachmentParams
+            );
+            if (isDev) {
+              console.info("[ChatKitPanel] Upload attachment result", result);
+            }
+            return result;
+          } catch (error) {
+            console.error("[ChatKitPanel] Upload attachment error:", error);
+            return {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            };
+          }
+        }
+
+        if (invocation.name === "get_weather") {
+          console.log("[ChatKitPanel] ✓ Matched get_weather handler");
+          if (isDev) {
+            console.info(
+              "[ChatKitPanel] get_weather invoked",
+              invocation.params
+            );
+          }
+          try {
+            const result = await handleWeatherTool(
+              invocation.params as unknown as GetWeatherParams
+            );
+            if (isDev) {
+              console.info("[ChatKitPanel] Weather result", result);
+            }
+            return result;
+          } catch (error) {
+            console.error("[ChatKitPanel] Weather tool error:", error);
+            return {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            };
+          }
+        }
+
+        console.log("[ChatKitPanel] ✗ No handler found for tool:", invocation.name);
+        return { success: false, error: `Unknown tool: ${invocation.name}` };
+      } catch (error) {
+        console.error("[ChatKitPanel] onClientTool exception:", error);
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : "Unknown error",
+        };
+      }
     },
     onResponseEnd: () => {
       onResponseEnd();
@@ -324,9 +469,69 @@ export function ChatKitPanel({
       processedFacts.current.clear();
     },
     onError: ({ error }: { error: unknown }) => {
-      // Note that Chatkit UI handles errors for your users.
-      // Thus, your app code doesn't need to display errors on UI.
-      console.error("ChatKit error", error);
+      // Enhanced error logging for debugging
+      console.error("=== CHATKIT ERROR ===");
+      console.error("Error object:", error);
+      console.error("Error type:", typeof error);
+
+      let errorMessage = "Unknown error occurred";
+      let errorDetails: Record<string, unknown> = {};
+
+      if (error && typeof error === "object") {
+        console.error("Error keys:", Object.keys(error));
+
+        // Extract all possible error information
+        const errorObj = error as Record<string, unknown>;
+        errorDetails = { ...errorObj };
+
+        // Try to extract a meaningful message
+        if ("message" in errorObj && typeof errorObj.message === "string") {
+          errorMessage = errorObj.message;
+        } else if ("error" in errorObj) {
+          const nestedError = errorObj.error;
+          if (typeof nestedError === "string") {
+            errorMessage = nestedError;
+          } else if (nestedError && typeof nestedError === "object") {
+            const nested = nestedError as Record<string, unknown>;
+            if ("message" in nested && typeof nested.message === "string") {
+              errorMessage = nested.message;
+            }
+          }
+        } else if ("type" in errorObj && typeof errorObj.type === "string") {
+          errorMessage = `Error type: ${errorObj.type}`;
+        }
+
+        // Log structured error details
+        console.error("Structured error details:", JSON.stringify(errorDetails, null, 2));
+      } else if (typeof error === "string") {
+        errorMessage = error;
+      }
+
+      // Log the extracted message
+      console.error("Extracted error message:", errorMessage);
+
+      // Check for common error scenarios
+      if (errorMessage.includes("network") || errorMessage.includes("fetch")) {
+        console.error("🔴 Network error detected - check your internet connection and API endpoint");
+      } else if (errorMessage.includes("401") || errorMessage.includes("unauthorized")) {
+        console.error("🔴 Authentication error - check your OPENAI_API_KEY");
+      } else if (errorMessage.includes("404")) {
+        console.error("🔴 Not found error - check your WORKFLOW_ID");
+      } else if (errorMessage.includes("rate limit")) {
+        console.error("🔴 Rate limit exceeded - wait before retrying");
+      } else if (errorMessage.includes("timeout")) {
+        console.error("🔴 Request timeout - the server took too long to respond");
+      }
+
+      console.error("===================");
+
+      // Set integration error to display to user
+      if (isMountedRef.current) {
+        setErrorState({
+          integration: `ChatKit error: ${errorMessage}`,
+          retryable: true,
+        });
+      }
     },
   });
 

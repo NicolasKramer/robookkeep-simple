@@ -1,0 +1,22 @@
+{
+  "name": "get_weather",
+  "description": "Get the current weather for a city. Use this when the user asks about weather conditions, temperature, or how the weather is in a location.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "city": {
+        "type": "string",
+        "description": "The name of the city (e.g., 'London', 'New York', 'Tokyo', 'Paris', 'Sydney', 'Amsterdam', 'Berlin', 'Toronto')"
+      },
+      "latitude": {
+        "type": "number",
+        "description": "Optional: The latitude coordinate if you want to specify exact location"
+      },
+      "longitude": {
+        "type": "number",
+        "description": "Optional: The longitude coordinate if you want to specify exact location"
+      }
+    },
+    "required": ["city"]
+  }
+}

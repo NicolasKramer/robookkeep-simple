@@ -1,0 +1,43 @@
+{
+  "name": "link_moneybird_payment",
+  "description": "Links a payment to a receipt in Moneybird accounting system. This records that a receipt has been paid by linking it to a specific bank transaction (financial mutation). Use the financial_mutation_id to link to an existing bank transaction.",
+  "strict": true,
+  "parameters": {
+    "type": "object",
+    "required": [
+      "receipt_id",
+      "payment_date",
+      "price",
+      "financial_account_id",
+      "financial_mutation_id",
+      "payment_description"
+    ],
+    "properties": {
+      "receipt_id": {
+        "type": "string",
+        "description": "The unique identifier of the receipt document to link the payment to"
+      },
+      "payment_date": {
+        "type": "string",
+        "description": "The date when the payment was made, in YYYY-MM-DD format (e.g., '2025-01-15')"
+      },
+      "price": {
+        "type": "string",
+        "description": "The payment amount as a decimal string (e.g., '99.95' or '1250.00'). Must match the financial mutation amount."
+      },
+      "financial_account_id": {
+        "type": "string",
+        "description": "The ID of the financial account (bank account, credit card, etc.) used for the payment"
+      },
+      "financial_mutation_id": {
+        "type": "string",
+        "description": "The ID of the financial mutation (bank transaction) to link this payment to. Use the mutation ID from the bank statement. Use empty string if creating a manual payment without linking to a bank transaction."
+      },
+      "payment_description": {
+        "type": "string",
+        "description": "Description or notes about the payment. Use empty string if no description needed."
+      }
+    },
+    "additionalProperties": false
+  }
+}

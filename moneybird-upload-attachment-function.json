@@ -1,0 +1,33 @@
+{
+  "name": "upload_receipt_attachment",
+  "description": "Uploads a file attachment (PDF or image) to a receipt in Moneybird. This attaches the original receipt document to the accounting record. The file should be provided as a base64-encoded string with its MIME type.",
+  "strict": true,
+  "parameters": {
+    "type": "object",
+    "required": [
+      "receipt_id",
+      "file_content",
+      "file_name",
+      "mime_type"
+    ],
+    "properties": {
+      "receipt_id": {
+        "type": "string",
+        "description": "The unique identifier of the receipt document to attach the file to"
+      },
+      "file_content": {
+        "type": "string",
+        "description": "The file content encoded as a base64 string"
+      },
+      "file_name": {
+        "type": "string",
+        "description": "The name of the file including extension (e.g., 'receipt.pdf', 'invoice.jpg')"
+      },
+      "mime_type": {
+        "type": "string",
+        "description": "The MIME type of the file (e.g., 'application/pdf', 'image/jpeg', 'image/png')"
+      }
+    },
+    "additionalProperties": false
+  }
+}

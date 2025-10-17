@@ -97,13 +97,30 @@ export async function POST(request: Request): Promise<Response> {
         status: upstreamResponse.status,
         statusText: upstreamResponse.statusText,
         body: upstreamJson,
+        workflowId: resolvedWorkflowId,
+        url,
       });
+
+      // Provide more specific error messages based on status code
+      let errorMessage = upstreamError ?? `Failed to create session: ${upstreamResponse.statusText}`;
+
+      if (upstreamResponse.status === 401) {
+        errorMessage = `Authentication failed. Your OPENAI_API_KEY may be invalid or expired. ${upstreamError ?? ''}`;
+      } else if (upstreamResponse.status === 404) {
+        errorMessage = `Workflow '${resolvedWorkflowId}' not found. Ensure the workflow exists and is published in Agent Builder. ${upstreamError ?? ''}`;
+      } else if (upstreamResponse.status === 403) {
+        errorMessage = `Permission denied. Your API key may not have access to workflow '${resolvedWorkflowId}' or ChatKit API. ${upstreamError ?? ''}`;
+      } else if (upstreamResponse.status === 429) {
+        errorMessage = `Rate limit exceeded. Please wait before trying again. ${upstreamError ?? ''}`;
+      } else if (upstreamResponse.status >= 500) {
+        errorMessage = `OpenAI server error (${upstreamResponse.status}). The service may be experiencing issues. ${upstreamError ?? ''}`;
+      }
+
       return buildJsonResponse(
         {
-          error:
-            upstreamError ??
-            `Failed to create session: ${upstreamResponse.statusText}`,
+          error: errorMessage,
           details: upstreamJson,
+          status: upstreamResponse.status,
         },
         upstreamResponse.status,
         { "Content-Type": "application/json" },
@@ -126,8 +143,34 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (error) {
     console.error("Create session error", error);
+
+    // Provide detailed error information
+    let errorMessage = "Unexpected error creating ChatKit session";
+    let errorDetails: Record<string, unknown> = {};
+
+    if (error instanceof Error) {
+      errorMessage = error.message;
+      errorDetails = {
+        name: error.name,
+        message: error.message,
+        stack: process.env.NODE_ENV !== "production" ? error.stack : undefined,
+      };
+
+      // Check for specific error types
+      if (error.name === "TypeError" && error.message.includes("fetch")) {
+        errorMessage = `Network error: Unable to connect to OpenAI API. Check your network connection and firewall settings.`;
+      } else if (error.message.includes("timeout")) {
+        errorMessage = `Request timeout: The OpenAI API took too long to respond. Please try again.`;
+      }
+    }
+
+    console.error("Detailed error info:", errorDetails);
+
     return buildJsonResponse(
-      { error: "Unexpected error" },
+      {
+        error: errorMessage,
+        details: process.env.NODE_ENV !== "production" ? errorDetails : undefined,
+      },
       500,
       { "Content-Type": "application/json" },
       sessionCookie
