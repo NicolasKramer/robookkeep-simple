@@ -1,31 +1,21 @@
 {
   "name": "upload_receipt_attachment",
-  "description": "Uploads a file attachment (PDF or image) to a receipt in Moneybird. This attaches the original receipt document to the accounting record. The file should be provided as a base64-encoded string with its MIME type.",
+  "description": "Uploads a file attachment (PDF or image) that the user uploaded to the chat to a receipt in Moneybird. IMPORTANT: You must use the attachment_id that ChatKit provides when the user uploads a file. Do NOT generate placeholder text or fake data. Wait for the user to upload a file and use the real attachment_id from that upload.",
   "strict": true,
   "parameters": {
     "type": "object",
     "required": [
       "receipt_id",
-      "file_content",
-      "file_name",
-      "mime_type"
+      "attachment_id"
     ],
     "properties": {
       "receipt_id": {
         "type": "string",
         "description": "The unique identifier of the receipt document to attach the file to"
       },
-      "file_content": {
+      "attachment_id": {
         "type": "string",
-        "description": "The file content encoded as a base64 string"
-      },
-      "file_name": {
-        "type": "string",
-        "description": "The name of the file including extension (e.g., 'receipt.pdf', 'invoice.jpg')"
-      },
-      "mime_type": {
-        "type": "string",
-        "description": "The MIME type of the file (e.g., 'application/pdf', 'image/jpeg', 'image/png')"
+        "description": "The attachment_id from the file upload event in the conversation. This MUST be the actual ID that ChatKit provides when a user uploads a file, NOT placeholder text or generated data. Format: starts with 'file-' followed by alphanumeric characters."
       }
     },
     "additionalProperties": false

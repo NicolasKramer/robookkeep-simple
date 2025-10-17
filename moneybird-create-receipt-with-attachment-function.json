@@ -1,0 +1,62 @@
+{
+  "name": "create_receipt_with_attachments",
+  "description": "Creates a receipt in Moneybird and automatically uploads any images that the user has shared in the conversation. This is a combined operation that handles both receipt creation and file attachment in one step. Use this when the user has uploaded a receipt image and wants to create a Moneybird receipt from it.",
+  "strict": true,
+  "parameters": {
+    "type": "object",
+    "required": [
+      "reference",
+      "date",
+      "contact_id"
+    ],
+    "properties": {
+      "reference": {
+        "type": "string",
+        "description": "The receipt reference number or invoice number from the vendor"
+      },
+      "date": {
+        "type": "string",
+        "description": "The receipt date in YYYY-MM-DD format"
+      },
+      "contact_id": {
+        "type": "string",
+        "description": "The Moneybird contact ID for the vendor/supplier"
+      },
+      "details_attributes": {
+        "type": "array",
+        "description": "Array of line items on the receipt",
+        "items": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "description": "Description of the line item"
+            },
+            "price": {
+              "type": "string",
+              "description": "Price including VAT"
+            },
+            "ledger_account_id": {
+              "type": "string",
+              "description": "The ledger account ID for this expense"
+            },
+            "tax_rate_id": {
+              "type": "string",
+              "description": "The tax rate ID (e.g., for 21% VAT in NL)"
+            }
+          },
+          "required": ["description", "price"],
+          "additionalProperties": false
+        }
+      },
+      "file_ids": {
+        "type": "array",
+        "description": "Optional: Array of file IDs (starting with 'file-') from uploaded images in the conversation. If not provided, the system will attempt to find recent uploads automatically.",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  }
+}

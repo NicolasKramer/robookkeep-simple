@@ -86,9 +86,7 @@ export async function handleMoneybirdPaymentTool(
  */
 export interface UploadAttachmentParams {
   receipt_id: string;
-  file_content: string; // base64 encoded
-  file_name: string;
-  mime_type: string;
+  attachment_id: string; // ID from ChatKit file upload
 }
 
 export interface MoneybirdAttachmentResponse {

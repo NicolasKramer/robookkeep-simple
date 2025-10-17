@@ -1,0 +1,11 @@
+{
+  "name": "track_uploaded_file",
+  "description": "Call this immediately after the user uploads a file to register it for later attachment. This must be called before creating the receipt so the system knows which file to attach.",
+  "strict": true,
+  "parameters": {
+    "type": "object",
+    "required": [],
+    "properties": {},
+    "additionalProperties": false
+  }
+}

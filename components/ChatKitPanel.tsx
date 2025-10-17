@@ -22,6 +22,10 @@ import {
   handleWeatherTool,
   type GetWeatherParams,
 } from "@/lib/weather";
+import {
+  handleAutoAttachTool,
+  type AutoAttachParams,
+} from "@/lib/autoAttach";
 
 export type FactAction = {
   type: "save";
@@ -334,6 +338,8 @@ export function ChatKitPanel({
         "record_fact",
         "link_moneybird_payment",
         "upload_receipt_attachment",
+        "auto_attach_receipt_files",
+        "attach_latest_file_to_receipt",
         "get_weather"
       ]);
 
@@ -417,6 +423,31 @@ export function ChatKitPanel({
             return result;
           } catch (error) {
             console.error("[ChatKitPanel] Upload attachment error:", error);
+            return {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            };
+          }
+        }
+
+        if (invocation.name === "auto_attach_receipt_files" || invocation.name === "attach_latest_file_to_receipt") {
+          console.log("[ChatKitPanel] ✓ Matched auto-attach handler:", invocation.name);
+          if (isDev) {
+            console.info(
+              "[ChatKitPanel] auto-attach invoked",
+              invocation.params
+            );
+          }
+          try {
+            const result = await handleAutoAttachTool(
+              invocation.params as unknown as AutoAttachParams
+            );
+            if (isDev) {
+              console.info("[ChatKitPanel] Auto-attach result", result);
+            }
+            return result;
+          } catch (error) {
+            console.error("[ChatKitPanel] Auto-attach error:", error);
             return {
               success: false,
               error: error instanceof Error ? error.message : "Unknown error",

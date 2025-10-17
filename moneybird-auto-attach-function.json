@@ -1,0 +1,23 @@
+{
+  "name": "auto_attach_receipt_files",
+  "description": "Attaches an uploaded file to a Moneybird receipt. IMPORTANT: When the user uploads an image/PDF, you receive a file_id in the message attachments. You MUST extract and use this file_id when calling this function. The file_id starts with 'file-' followed by alphanumeric characters. Look for it in the user's message that contains the uploaded image.",
+  "strict": true,
+  "parameters": {
+    "type": "object",
+    "required": [
+      "receipt_id",
+      "file_id"
+    ],
+    "properties": {
+      "receipt_id": {
+        "type": "string",
+        "description": "The unique identifier of the receipt document to attach the file to"
+      },
+      "file_id": {
+        "type": "string",
+        "description": "The file_id from the user's uploaded image/PDF. This is provided in the message attachments when the user uploads a file. Format: 'file-' followed by alphanumeric characters. Example: 'file-abc123xyz456'. You MUST provide this - extract it from the user's message that contains the uploaded file."
+      }
+    },
+    "additionalProperties": false
+  }
+}

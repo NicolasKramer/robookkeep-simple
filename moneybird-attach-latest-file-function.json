@@ -1,0 +1,18 @@
+{
+  "name": "attach_latest_file_to_receipt",
+  "description": "Attaches the most recently uploaded file to a Moneybird receipt. Call this immediately after creating a receipt when the user has uploaded an image. The server will automatically find the most recent file upload and attach it. No file_id needed - the system handles everything automatically.",
+  "strict": true,
+  "parameters": {
+    "type": "object",
+    "required": [
+      "receipt_id"
+    ],
+    "properties": {
+      "receipt_id": {
+        "type": "string",
+        "description": "The unique identifier of the Moneybird receipt document to attach the file to"
+      }
+    },
+    "additionalProperties": false
+  }
+}
