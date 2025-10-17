@@ -62,19 +62,21 @@ export async function POST(request: Request): Promise<Response> {
     // Upload to Moneybird using multipart/form-data
     const url = `https://moneybird.com/api/v2/${administrationId}/documents/receipts/${receipt_id}/attachments.json`;
 
-    // Create FormData for multipart upload
-    const FormData = (await import('form-data')).default;
+    // Use Blob and FormData for Node.js fetch compatibility
+    const { Blob } = await import('buffer');
+    const { FormData } = await import('formdata-node');
+
+    const blob = new Blob([fileBuffer], { type: mimeType });
     const formData = new FormData();
-    formData.append('file', fileBuffer, {
-      filename: fileName,
-      contentType: mimeType,
-    });
+    formData.append('file', blob, fileName);
+
+    console.log("[auto-attach] Uploading to Moneybird...");
+    console.log("[auto-attach] FormData has file:", formData.has('file'));
 
     const response = await fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiToken}`,
-        ...formData.getHeaders(),
       },
       body: formData as any,
     });

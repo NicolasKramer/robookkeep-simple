@@ -119,28 +119,25 @@ export async function POST(request: Request): Promise<Response> {
       console.log("[moneybird-attachment] File size:", attachment.metadata.size, "bytes");
     }
 
-    // Convert buffer to base64
-    const base64Content = fileBuffer.toString('base64');
-
     const url = `https://moneybird.com/api/v2/${administrationId}/documents/receipts/${receipt_id}/attachments.json`;
 
-    // Moneybird expects a data URI string in the 'file' field
-    const dataUri = `data:${mimeType};base64,${base64Content}`;
+    // Use Blob and FormData for Node.js fetch compatibility
+    const { Blob } = await import('buffer');
+    const { FormData } = await import('formdata-node');
 
-    const payload = {
-      file: dataUri,
-    };
+    const blob = new Blob([fileBuffer], { type: mimeType });
+    const formData = new FormData();
+    formData.append('file', blob, fileName);
 
     console.log("[moneybird-attachment] API URL:", url);
-    console.log("[moneybird-attachment] Data URI length:", dataUri.length);
+    console.log("[moneybird-attachment] FormData has file:", formData.has('file'));
 
     const response = await fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
         Authorization: `Bearer ${apiToken}`,
       },
-      body: JSON.stringify(payload),
+      body: formData as any,
     });
 
     const responseText = await response.text();

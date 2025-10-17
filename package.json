@@ -11,6 +11,7 @@
   "dependencies": {
     "@openai/chatkit-react": ">=1.1.1 <2.0.0",
     "form-data": "^4.0.4",
+    "formdata-node": "^6.0.3",
     "next": "^15.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
