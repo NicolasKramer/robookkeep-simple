@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { ChatKitPanel, type FactAction } from "@/components/ChatKitPanel";
 import { FileUploadButton } from "@/components/FileUploadButton";
-import { TestMoneybirdUpload } from "@/components/TestMoneybirdUpload";
+// import { TestMoneybirdUpload } from "@/components/TestMoneybirdUpload";
 import { useColorScheme } from "@/hooks/useColorScheme";
 
 export default function App() {
@@ -25,7 +25,7 @@ export default function App() {
     <main className="flex min-h-screen flex-col items-center justify-end bg-slate-100 dark:bg-slate-950">
       <div className="mx-auto w-full max-w-5xl">
         <div className="relative">
-          <TestMoneybirdUpload />
+          {/* <TestMoneybirdUpload /> */}
           <FileUploadButton />
           <ChatKitPanel
             theme={scheme}
