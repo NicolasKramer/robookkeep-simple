@@ -41,6 +41,7 @@ export async function POST(request: Request): Promise<Response> {
       payment: {
         payment_date,
         price,
+        price_base: price, // Base price (before exchange rate) - use same as price for now
         financial_account_id,
         financial_mutation_id: financial_mutation_id || undefined,
         payment_description: payment_description || undefined,
