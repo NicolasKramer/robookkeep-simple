@@ -77,7 +77,16 @@ export function ChatKitPanel({
   const [widgetInstanceKey, setWidgetInstanceKey] = useState(0);
 
   const setErrorState = useCallback((updates: Partial<ErrorState>) => {
-    setErrors((current) => ({ ...current, ...updates }));
+    setErrors((current) => {
+      // Prevent unnecessary updates that could cause loops
+      const hasChanges = Object.entries(updates).some(
+        ([key, value]) => current[key as keyof ErrorState] !== value
+      );
+      if (!hasChanges) {
+        return current;
+      }
+      return { ...current, ...updates };
+    });
   }, []);
 
   useEffect(() => {
@@ -306,27 +315,7 @@ export function ChatKitPanel({
 
   console.log("🔵 [ChatKitPanel] Setting up useChatKit with onClientTool handler");
 
-  const chatkit = useChatKit({
-    api: { getClientSecret },
-    theme: {
-      colorScheme: theme,
-      ...getThemeConfig(theme),
-    },
-    startScreen: {
-      greeting: GREETING,
-      prompts: STARTER_PROMPTS,
-    },
-    composer: {
-      placeholder: PLACEHOLDER_INPUT,
-      attachments: {
-        // Enable attachments
-        enabled: true,
-      },
-    },
-    threadItemActions: {
-      feedback: false,
-    },
-    onClientTool: async (invocation: {
+  const handleClientTool = useCallback(async (invocation: {
       name: string;
       params: Record<string, unknown>;
     }) => {
@@ -489,17 +478,24 @@ export function ChatKitPanel({
           error: error instanceof Error ? error.message : "Unknown error",
         };
       }
-    },
-    onResponseEnd: () => {
-      onResponseEnd();
-    },
-    onResponseStart: () => {
-      setErrorState({ integration: null, retryable: false });
-    },
-    onThreadChange: () => {
-      processedFacts.current.clear();
-    },
-    onError: ({ error }: { error: unknown }) => {
+    }, [onThemeRequest, onWidgetAction]);
+
+  const handleResponseEnd = useCallback(() => {
+    if (!isMountedRef.current) return;
+    onResponseEnd();
+  }, [onResponseEnd]);
+
+  const handleResponseStart = useCallback(() => {
+    if (!isMountedRef.current) return;
+    setErrorState({ integration: null, retryable: false });
+  }, [setErrorState]);
+
+  const handleThreadChange = useCallback(() => {
+    if (!isMountedRef.current) return;
+    processedFacts.current.clear();
+  }, []);
+
+  const handleError = useCallback(({ error }: { error: unknown }) => {
       // Enhanced error logging for debugging
       console.error("=== CHATKIT ERROR ===");
       console.error("Error object:", error);
@@ -563,7 +559,32 @@ export function ChatKitPanel({
           retryable: true,
         });
       }
+    }, [setErrorState]);
+
+  const chatkit = useChatKit({
+    api: { getClientSecret },
+    theme: {
+      colorScheme: theme,
+      ...getThemeConfig(theme),
     },
+    startScreen: {
+      greeting: GREETING,
+      prompts: STARTER_PROMPTS,
+    },
+    composer: {
+      placeholder: PLACEHOLDER_INPUT,
+      attachments: {
+        enabled: true,
+      },
+    },
+    threadItemActions: {
+      feedback: false,
+    },
+    onClientTool: handleClientTool,
+    onResponseEnd: handleResponseEnd,
+    onResponseStart: handleResponseStart,
+    onThreadChange: handleThreadChange,
+    onError: handleError,
   });
 
   const activeError = errors.session ?? errors.integration;

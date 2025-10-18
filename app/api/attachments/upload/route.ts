@@ -1,5 +1,4 @@
 import { storeAttachment } from '@/lib/attachmentStore';
-import FormData from 'form-data';
 
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -39,31 +38,33 @@ export async function POST(request: Request): Promise<Response> {
       try {
         console.log('[attachments/upload] Uploading to OpenAI...');
 
-        // Create FormData for OpenAI upload
+        // Create FormData for OpenAI upload using native FormData API
         const openaiFormData = new FormData();
-        openaiFormData.append('file', buffer, {
-          filename: file.name,
-          contentType: file.type,
-        });
+
+        // Create a Blob from the buffer
+        const blob = new Blob([buffer], { type: file.type });
+
+        // Append the file as a Blob with filename
+        openaiFormData.append('file', blob, file.name);
         openaiFormData.append('purpose', 'assistants');
 
         const openaiResponse = await fetch('https://api.openai.com/v1/files', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${openaiApiKey}`,
-            ...openaiFormData.getHeaders(),
+            // Don't set Content-Type - let fetch set it with boundary
           },
-          body: openaiFormData as any,
+          body: openaiFormData,
         });
 
         if (openaiResponse.ok) {
-          const openaiData = await openaiResponse.json();
+          const openaiData = await openaiResponse.json() as { id: string };
           openaiFileId = openaiData.id;
           console.log('[attachments/upload] Uploaded to OpenAI as:', openaiFileId);
 
           // Track this file ID for later use
-          (global as any).__lastUploadedFileId = attachment.id;
-          (global as any).__lastOpenAIFileId = openaiFileId;
+          (global as Record<string, unknown>).__lastUploadedFileId = attachment.id;
+          (global as Record<string, unknown>).__lastOpenAIFileId = openaiFileId;
         } else {
           const errorText = await openaiResponse.text();
           console.error('[attachments/upload] OpenAI upload failed:', errorText);

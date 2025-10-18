@@ -2,10 +2,10 @@ import { getAttachment } from '@/lib/attachmentStore';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ): Promise<Response> {
   try {
-    const id = params.id;
+    const { id } = await params;
     console.log('[attachments/get] Retrieving attachment:', id);
 
     const attachment = await getAttachment(id);
@@ -21,7 +21,15 @@ export async function GET(
     console.log('[attachments/get] Found:', attachment.metadata.filename);
 
     // Return the file with appropriate headers
-    return new Response(attachment.file, {
+    // Convert Buffer to ArrayBuffer if needed
+    const fileBuffer = Buffer.isBuffer(attachment.file)
+      ? attachment.file.buffer.slice(
+          attachment.file.byteOffset,
+          attachment.file.byteOffset + attachment.file.byteLength
+        )
+      : attachment.file;
+
+    return new Response(fileBuffer, {
       headers: {
         'Content-Type': attachment.metadata.mimeType,
         'Content-Disposition': `attachment; filename="${attachment.metadata.filename}"`,

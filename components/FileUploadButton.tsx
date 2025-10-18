@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { trackUploadedFile } from "@/lib/autoAttach";
 
 interface UploadResponse {
@@ -12,16 +12,17 @@ interface UploadResponse {
   message?: string;
 }
 
+const DEFAULT_TEST_FILE_PATH = "/test-upload-file.pdf";
+
 export function FileUploadButton() {
   const [uploading, setUploading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<UploadResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [autoUploadAttempted, setAutoUploadAttempted] = useState(false);
+  const [isDefaultFile, setIsDefaultFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  const uploadFile = async (file: File) => {
     setUploading(true);
     setError(null);
     setUploadedFile(null);
@@ -49,17 +50,65 @@ export function FileUploadButton() {
       // Track the uploaded file ID for auto-attach
       trackUploadedFile(data.id);
 
-      // Reset input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      return data;
     } catch (err) {
       console.error('[FileUpload] Upload error:', err);
       setError(err instanceof Error ? err.message : 'Upload failed');
+      throw err;
     } finally {
       setUploading(false);
     }
   };
+
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsDefaultFile(false);
+    await uploadFile(file);
+
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  // Auto-upload default test file on mount if no file is uploaded
+  useEffect(() => {
+    const uploadDefaultFile = async () => {
+      if (autoUploadAttempted || uploadedFile || uploading) {
+        return;
+      }
+
+      setAutoUploadAttempted(true);
+
+      try {
+        console.log('[FileUpload] Auto-uploading default test file...');
+
+        // Fetch the default test PDF from the public directory
+        const response = await fetch(DEFAULT_TEST_FILE_PATH);
+        if (!response.ok) {
+          console.warn('[FileUpload] Default test file not found, skipping auto-upload');
+          return;
+        }
+
+        const blob = await response.blob();
+        const file = new File([blob], "test-upload-file.pdf", {
+          type: "application/pdf",
+        });
+
+        await uploadFile(file);
+        setIsDefaultFile(true);
+        console.log('[FileUpload] Default test file uploaded successfully');
+      } catch (err) {
+        console.error('[FileUpload] Failed to auto-upload default file:', err);
+        // Don't show error to user for auto-upload failures
+        setError(null);
+      }
+    };
+
+    uploadDefaultFile();
+  }, [autoUploadAttempted, uploadedFile, uploading]);
 
   const handleButtonClick = () => {
     fileInputRef.current?.click();
@@ -104,6 +153,11 @@ export function FileUploadButton() {
           <div className="flex-1 text-sm">
             <div className="text-green-600 dark:text-green-400 font-medium">
               ✓ {uploadedFile.filename} uploaded
+              {isDefaultFile && (
+                <span className="ml-2 text-xs bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 px-2 py-0.5 rounded">
+                  Default Test File
+                </span>
+              )}
             </div>
             <div className="text-gray-600 dark:text-gray-400 text-xs">
               ID: {uploadedFile.id} • Tell the AI to use this file
